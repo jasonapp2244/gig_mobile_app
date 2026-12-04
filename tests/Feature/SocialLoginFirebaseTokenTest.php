@@ -84,6 +84,27 @@ class SocialLoginFirebaseTokenTest extends TestCase
         ]))->assertOk();
     }
 
+    /** Old phone app (Google id, no token) and new web/app (Firebase uid + token) mixed: always the same single account. */
+    public function test_old_app_and_new_web_share_one_account(): void
+    {
+        $existing = User::factory()->create([
+            'email'               => 'tauseefchoohan0401@gmail.com',
+            'service_provider'    => 'google',
+            'service_provider_id' => 'google-sub-123',
+        ]);
+        $this->fakeVerifiedToken($this->googleClaims());
+
+        $newWeb = $this->payload(['firebase_id_token' => 'good', 'service_provider_id' => 'firebase-uid-1', 'device_type' => 'web']);
+        $oldPhone = $this->payload(['device_type' => 'android']);
+
+        foreach ([$newWeb, $oldPhone, $newWeb, $oldPhone] as $request) {
+            $this->postJson('/api/auth/social-login', $request)
+                ->assertOk()->assertJsonPath('user.id', $existing->id);
+        }
+
+        $this->assertSame(1, User::count());
+    }
+
     public function test_token_email_wins_over_a_forged_email(): void
     {
         $victim = User::factory()->create(['email' => 'victim@example.com', 'service_provider' => null, 'service_provider_id' => null]);
