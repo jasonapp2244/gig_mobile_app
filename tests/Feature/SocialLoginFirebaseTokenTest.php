@@ -66,6 +66,21 @@ class SocialLoginFirebaseTokenTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
+    /** Phones often report old timezone names (Asia/Calcutta, Etc/UTC, GMT); they must not be refused. */
+    public function test_legacy_device_timezone_names_are_accepted(): void
+    {
+        foreach (['Asia/Calcutta', 'Etc/UTC', 'GMT', 'Asia/Karachi'] as $i => $tz) {
+            $this->postJson('/api/auth/social-login', $this->payload([
+                'service_provider_id' => "google-sub-tz-$i",
+                'email'               => "tz$i@example.com",
+                'timezone'            => $tz,
+            ]))->assertOk();
+        }
+
+        $this->postJson('/api/auth/social-login', $this->payload(['timezone' => 'Not/AZone']))
+            ->assertStatus(422)->assertJsonValidationErrors(['timezone']);
+    }
+
     public function test_without_token_is_refused_once_required(): void
     {
         config(['services.social_login.require_firebase_token' => true]);

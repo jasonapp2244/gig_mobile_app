@@ -335,7 +335,7 @@ class AuthController extends Controller
                 'name'                => 'nullable|string',
                 'fcm_token'           => 'nullable|string',
                 'device_type'         => 'nullable|string',
-                'timezone'            => 'required|string|timezone',
+                'timezone'            => 'required|string|timezone:all_with_bc',
                 'firebase_id_token'   => 'nullable|string',
             ]);
 
@@ -495,7 +495,7 @@ class AuthController extends Controller
         // Step 1: validate only email and timezone first
         $request->validate([
             'email'    => 'required|email',
-            'timezone' => 'required|string|timezone',
+            'timezone' => 'required|string|timezone:all_with_bc',
         ]);
 
         $user = User::where('email', $request->email)->first();

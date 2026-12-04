@@ -42,7 +42,7 @@ class AuthRequest extends FormRequest
         return [
             'email'    => 'required|email|exists:users,email',
             'otp'      => 'required|digits:6',
-            'timezone' => 'required|string|timezone',
+            'timezone' => 'required|string|timezone:all_with_bc',
         ];
     }
 
