@@ -353,6 +353,14 @@ class AuthController extends Controller
                 ->where('service_provider_id', trim($request->service_provider_id))
                 ->first();
 
+            // Step 1b: Verified token → also match the provider's own account id from the token
+            // (older app versions saved the Google/Apple account id; the new app sends the Firebase uid).
+            if (!$user && $verified !== null && $verified['provider_ids'] !== []) {
+                $user = User::where('service_provider', $request->service_provider)
+                    ->whereIn('service_provider_id', $verified['provider_ids'])
+                    ->first();
+            }
+
             // Step 2: If not found by social ID but email exists, check by email (to link accounts)
             if (!$user && $request->email) {
                 $existingByEmail = User::where('email', $request->email)->first();
@@ -440,7 +448,8 @@ class AuthController extends Controller
      * Returns null when no token was sent (older app versions keep working until
      * SOCIAL_LOGIN_REQUIRE_TOKEN is turned on), a 401 JsonResponse when the token is
      * missing-but-required, invalid, or doesn't match the provider / provider id,
-     * or ['email' => verified email or null] when it checks out.
+     * or ['email' => verified email or null, 'provider_ids' => the provider's own account ids]
+     * when it checks out.
      */
     private function verifySocialToken(Request $request): JsonResponse|array|null
     {
@@ -477,14 +486,18 @@ class AuthController extends Controller
         }
 
         // service_provider_id must belong to this token: the Firebase uid or the provider's own user id
-        $allowedIds = array_merge([(string) $claims->get('sub')], (array) (($firebase['identities'] ?? [])[$providerKey] ?? []));
-        if (!in_array(trim($request->service_provider_id), array_map('strval', $allowedIds), true)) {
+        $providerIds = array_values(array_map('strval', (array) (($firebase['identities'] ?? [])[$providerKey] ?? [])));
+        $allowedIds = array_merge([(string) $claims->get('sub')], $providerIds);
+        if (!in_array(trim($request->service_provider_id), $allowedIds, true)) {
             return $refuse();
         }
 
         $email = $claims->get('email');
 
-        return ['email' => ($email && $claims->get('email_verified')) ? $email : null];
+        return [
+            'email'        => ($email && $claims->get('email_verified')) ? $email : null,
+            'provider_ids' => $providerIds,
+        ];
     }
 
 

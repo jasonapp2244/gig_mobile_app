@@ -129,6 +129,26 @@ class SocialLoginFirebaseTokenTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
+    /** Phone user saved with the Google account id and a different/no email: the new app (Firebase uid) still finds them. */
+    public function test_saved_google_id_is_found_from_token_without_email_match(): void
+    {
+        $existing = User::factory()->create([
+            'email'               => 'old-address@example.com',
+            'service_provider'    => 'google',
+            'service_provider_id' => 'google-sub-123',
+        ]);
+        $this->fakeVerifiedToken($this->googleClaims());
+
+        $this->postJson('/api/auth/social-login', $this->payload([
+            'firebase_id_token'   => 'good',
+            'service_provider_id' => 'firebase-uid-1',
+            'device_type'         => 'macos',
+        ]))->assertOk()->assertJsonPath('user.id', $existing->id);
+
+        $this->assertSame(1, User::count());
+        $this->assertSame('macos', $existing->fresh()->device_type);
+    }
+
     public function test_token_email_wins_over_a_forged_email(): void
     {
         $victim = User::factory()->create(['email' => 'victim@example.com', 'service_provider' => null, 'service_provider_id' => null]);
