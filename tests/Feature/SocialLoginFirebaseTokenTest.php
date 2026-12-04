@@ -57,6 +57,15 @@ class SocialLoginFirebaseTokenTest extends TestCase
             ->assertOk()->assertJsonPath('status', true)->assertJsonStructure(['token']);
     }
 
+    public function test_missing_fields_return_422_not_500(): void
+    {
+        $this->postJson('/api/auth/social-login', [])
+            ->assertStatus(422)
+            ->assertJsonPath('status', false)
+            ->assertJsonValidationErrors(['service_provider', 'service_provider_id', 'timezone']);
+        $this->assertSame(0, User::count());
+    }
+
     public function test_without_token_is_refused_once_required(): void
     {
         config(['services.social_login.require_firebase_token' => true]);
