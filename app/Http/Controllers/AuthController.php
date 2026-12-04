@@ -416,6 +416,14 @@ class AuthController extends Controller
                     'service_provider'
                 ])
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // Missing/invalid fields: 422 (was 500). Same keys as before plus `errors` per field.
+            return response()->json([
+                'status'  => false,
+                'message' => $e->getMessage(),
+                'error'   => $e->getMessage(),
+                'errors'  => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'status'  => false,
